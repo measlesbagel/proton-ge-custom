@@ -2709,6 +2709,13 @@ class Session:
         if "vkd3dbindlesstb" in self.compat_config:
             append_to_env_str(self.env, "VKD3D_CONFIG", "force_bindless_texel_buffer", ",")
 
+        # VK_EXT_descriptor_heap: black scenes with only the HUD visible in DX12 games
+        # on NVIDIA, see https://github.com/HansKristian-Work/vkd3d-proton/issues/2872
+        # PROTON_VKD3D_DESCRIPTOR_HEAP=1 keeps it enabled, e.g. to test a fix.
+        if self.env.get("PROTON_VKD3D_DESCRIPTOR_HEAP", "0") != "1" and \
+                "no_descriptor_heap" not in self.env.get("VKD3D_CONFIG", "").split(","):
+            append_to_env_str(self.env, "VKD3D_CONFIG", "no_descriptor_heap", ",")
+
         if "northstar" in self.compat_config:
             append_to_env_str(self.env, "WINEDLLOVERRIDES", "wsock32=n,b", ";")
 
