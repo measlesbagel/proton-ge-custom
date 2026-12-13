@@ -68,6 +68,7 @@ apply_all_in_dir() {
     echo "VKD3D-PROTON: clamp wave size for Silent Hill: Townfall (GPU hang on wave64-only AMD GPUs, #1014)"
     echo "VKD3D-PROTON: dxbc-spirv: upstream boolean evaluation cache and fixes from 2026-11-28 (Black Desert shader compile hang, #1008)"
     echo "VKD3D-PROTON: dxbc-spirv: upstream fix for the cache above, 05f37887 (shader miscompiles in 11-15, #1032)"
+    echo "VKD3D-PROTON: disable VK_EXT_descriptor_heap on NVIDIA's driver (black scene with only the HUD visible, vkd3d-proton#2872), PROTON_VKD3D_DESCRIPTOR_HEAP=1 keeps it"
     apply_all_in_dir "../patches/vkd3d-proton/"
     popd
 
@@ -772,6 +773,9 @@ apply_all_in_dir() {
     # Assetto Corsa + Custom Shaders Patch: CSP checks its signed dwrite.dll with CryptSIPVerifyIndirectData;
     # the stub made online servers (No Hesi scores, Setup Exchange) reject Linux clients
     apply_patch "../patches/wine-hotfixes/pending/wintrust-implement-cryptsipverifyindirectdata.patch"
+    # Assetto Corsa: the No Hesi Launcher updater requires a timestamped Authenticode signature; Wine did not
+    # record RFC 3161 timestamps as counter signers, so every update failed "publisher verification"
+    apply_patch "../patches/wine-hotfixes/pending/wintrust-record-rfc3161-timestamps.patch"
     # WritePrivateProfileStringA: values over 32766 characters failed and freed an uninitialized buffer
     apply_patch "../patches/wine-hotfixes/pending/kernel32-write-profile-string-a-allow-values-over-32k.patch"
     # Layered overlay DIRECT mode: input shape never updated for windows reaching past the screen (#752)
@@ -1099,6 +1103,10 @@ apply_all_in_dir() {
     apply_patch "../patches/wine-hotfixes/pending/comdlg32-fix-file-dialog-helper-crashes-and-leaks.patch"
     apply_patch "../patches/wine-hotfixes/pending/comdlg32-opt-in-vista-file-dialog.patch"
 
+    # File dialogs: remember the user's last selected view mode across openings (ItemDialogViewMode / ClassicViewMode)
+    echo "WINE: -PENDING- comdlg32: remember the file dialog view mode"
+    apply_patch "../patches/wine-hotfixes/pending/comdlg32-remember-file-dialog-view-mode.patch"
+
     # Gabriel Knight 3 with D7VK: window updates swapped the shown client window with the Wine ddraw's unused GL surface, black/flickering videos and menu
     echo "WINE: -PENDING- winex11: don't take the window from another client window on updates"
     apply_patch "../patches/wine-hotfixes/pending/winex11-keep-the-attached-client-window-on-updates.patch"
@@ -1106,6 +1114,10 @@ apply_all_in_dir() {
     # Wine-Wayland: the Steam overlay was scaled along with games in lower resolutions (Gabriel Knight 3 at 640x480)
     echo "WINE: -PENDING- win32u: use the Vulkan fullscreen hack on Wayland"
     apply_patch "../patches/wine-hotfixes/pending/win32u-fshack-scale-vulkan-swapchains-on-wayland.patch"
+
+    # Wine-Wayland: vsynced Vulkan games stopped while their window was on another workspace, The Finals crashed after a minute (#1120)
+    echo "WINE: -PENDING- win32u, winewayland: discard FIFO frames the compositor does not show"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-winewayland-discard-fifo-frames-the-compositor-does-not-show.patch"
 
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
