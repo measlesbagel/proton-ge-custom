@@ -88,6 +88,8 @@ apply_all_in_dir() {
     git reset --hard HEAD
     git clean -xdf
     echo "LOW_LATENCY_LAYER: use relative library path"
+    # 0002/0003 are from an unmerged fork (oynqr/low_latency_layer); drop them once upstream has its own fix for its issue 39 (GPU hangs on RADV, #1118)
+    echo "LOW_LATENCY_LAYER: -PENDING- only reuse timestamp command buffers once their submission completed"
     apply_all_in_dir "../../patches/low_latency_layer"
     popd
 
@@ -120,7 +122,8 @@ apply_all_in_dir() {
 
     git checkout -- \
         vrclient_x64/json_converter.cpp \
-        vrclient_x64/unix_private.h
+        vrclient_x64/unix_private.h \
+        vrclient_x64/unixlib.cpp
 
     echo "VRCLIENT: apply build fixes"
     apply_all_in_dir "patches/vrclient"
@@ -539,6 +542,11 @@ apply_all_in_dir() {
     echo "WINE: -CUSTOM- Dynamically relocate .exes, improving compatibility with modding / hooking tools"
     apply_patch "../patches/wine-hotfixes/pending/0001-server-Dynamically-relocate-.exes-by-default-too.patch"
     apply_patch "../patches/wine-hotfixes/pending/0002-ntdll-allow-disabling-executable-ASLR.patch"
+
+    # 0001 above also stopped relocating DLLs that have code but no relocation table: winepulse.drv, winealsa.drv and 13 more 64-bit
+    # modules were loaded at 0x180000000 since, where Atelier Yumia's heap would go; it lands out of the game's reach instead (#1127)
+    echo "WINE: -CUSTOM- Dynamically relocate DLLs without a relocation table again, as upstream does"
+    apply_patch "../patches/wine-hotfixes/pending/server-relocate-dlls-without-relocation-table.patch"
 
 ### END WINE PENDING UPSTREAM SECTION ###
 
@@ -1118,6 +1126,23 @@ apply_all_in_dir() {
     # Wine-Wayland: vsynced Vulkan games stopped while their window was on another workspace, The Finals crashed after a minute (#1120)
     echo "WINE: -PENDING- win32u, winewayland: discard FIFO frames the compositor does not show"
     apply_patch "../patches/wine-hotfixes/pending/win32u-winewayland-discard-fifo-frames-the-compositor-does-not-show.patch"
+
+    # Follow-ups to the above: with AMD Anti-Lag on RADV the frames stopped for seconds after the window came back (The Finals, #1120), and a test program could stay frozen
+    echo "WINE: -PENDING- win32u: return from present waits for released frames, restart the host's Anti-Lag when presents resume"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-return-from-present-waits-for-released-frames.patch"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-restart-anti-lag-when-host-presents-resume.patch"
+
+    # ShowWindow on a message-only window made it the foreground window (staging user32-message-order), and it counted as visible (wine-wayland 0176); The Finals loses the foreground that way before its menu ignores clicks (#1126, confirmed by the reporter)
+    echo "WINE: -PENDING- win32u: keep message-only windows out of activation and visibility"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-keep-message-only-windows-out-of-activation.patch"
+
+    # The constant alpha of a layered window (LWA_ALPHA) was dropped when its surface got a role: such windows were opaque on compositors with wp_alpha_modifier_v1 (#1129)
+    echo "WINE: -PENDING- winewayland: keep the constant alpha of a window when its surface gets a role"
+    apply_patch "../patches/wine-hotfixes/pending/winewayland-keep-the-constant-alpha-of-a-window-when-its-surface-gets-a-role.patch"
+
+    # From ulrieg (#1129): Autodesk Fusion's New Design dialog opened behind a black window. Qt's dimming overlay was an xdg_popup above the dialog, and mutter has no wp_alpha_modifier_v1
+    echo "WINE: -PENDING- winewayland: keep a popup covering its owner below the owner's dialogs"
+    apply_patch "../patches/wine-hotfixes/pending/winewayland-keep-a-popup-covering-its-owner-below-the-owners-dialogs.patch"
 
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
