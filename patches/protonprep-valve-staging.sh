@@ -69,6 +69,7 @@ apply_all_in_dir() {
     echo "VKD3D-PROTON: dxbc-spirv: upstream boolean evaluation cache and fixes from 2026-11-28 (Black Desert shader compile hang, #1008)"
     echo "VKD3D-PROTON: dxbc-spirv: upstream fix for the cache above, 05f37887 (shader miscompiles in 11-15, #1032)"
     echo "VKD3D-PROTON: disable VK_EXT_descriptor_heap on NVIDIA's driver (black scene with only the HUD visible, vkd3d-proton#2872), PROTON_VKD3D_DESCRIPTOR_HEAP=1 keeps it"
+    echo "VKD3D-PROTON: skip the present when Wine's managed swapchain has no free image (ARC Raiders crash on Wine-Wayland, #1141)"
     apply_all_in_dir "../patches/vkd3d-proton/"
     popd
 
@@ -402,6 +403,10 @@ apply_all_in_dir() {
 
     echo "WINE: -HOTFIX- Reject unsupported NCrypt-only private-key requests"
     apply_patch "../patches/wine-hotfixes/pending/crypt32-reject-ncrypt-only-private-keys.patch"
+
+    # The CA certificate file was closed twice, which could close another thread's descriptor: two ntsync events shared one then, and World of Warcraft stayed open after its window was closed
+    echo "WINE: -PENDING- crypt32: don't close the certificate file twice"
+    apply_patch "../patches/wine-hotfixes/pending/crypt32-dont-close-the-certificate-file-twice.patch"
 
     # Call of Duty: Black Ops III black screen on HPET clocksource systems (ValveSoftware/Proton#864)
     echo "WINE: -HOTFIX- Use a coarse monotonic clock for Black Ops III"
@@ -1135,6 +1140,10 @@ apply_all_in_dir() {
     echo "WINE: -PENDING- win32u: return from present waits for released frames, restart the host's Anti-Lag when presents resume"
     apply_patch "../patches/wine-hotfixes/pending/win32u-return-from-present-waits-for-released-frames.patch"
     apply_patch "../patches/wine-hotfixes/pending/win32u-restart-anti-lag-when-host-presents-resume.patch"
+
+    # A Vulkan layer that doesn't hand pResults on (lsfg-vk 1.0.0) left the game with uninitialized present results, vkd3d-proton recreates its swapchain for every frame when they are negative (The Finals, #1133, not confirmed by the reporter)
+    echo "WINE: -PENDING- win32u: set the present results that the host leaves unset"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-set-the-present-results-that-the-host-leaves-unset.patch"
 
     # ShowWindow on a message-only window made it the foreground window (staging user32-message-order), and it counted as visible (wine-wayland 0176); The Finals loses the foreground that way before its menu ignores clicks (#1126, confirmed by the reporter)
     echo "WINE: -PENDING- win32u: keep message-only windows out of activation and visibility"
