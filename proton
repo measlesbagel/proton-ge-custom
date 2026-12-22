@@ -751,6 +751,59 @@ def remove_file_and_empty_parent_dirs(path):
             os.rmdir(parent)
             parent = os.path.dirname(parent)
 
+def find_entry_ignoring_case(parent, name):
+    """The name of an entry of parent that matches name without regard to case, or None."""
+    try:
+        entries = os.listdir(parent)
+    except OSError:
+        return None
+    if name in entries:
+        return name
+    for entry in sorted(entries):
+        if entry.lower() == name.lower():
+            return entry
+    return None
+
+def merge_dir_into(src, dst):
+    """Move the contents of directory src into directory dst, matching names
+    without regard to case, and remove src. dst keeps its own copy of a file
+    that both have."""
+    for entry in os.listdir(src):
+        src_entry = os.path.join(src, entry)
+        dst_name = find_entry_ignoring_case(dst, entry)
+        if dst_name is None:
+            os.rename(src_entry, os.path.join(dst, entry))
+            continue
+        dst_entry = os.path.join(dst, dst_name)
+        src_is_dir = os.path.isdir(src_entry) and not os.path.islink(src_entry)
+        dst_is_dir = os.path.isdir(dst_entry) and not os.path.islink(dst_entry)
+        if src_is_dir and dst_is_dir:
+            merge_dir_into(src_entry, dst_entry)
+        elif not src_is_dir and not dst_is_dir:
+            os.remove(src_entry)
+    os.rmdir(src)
+
+def merge_case_duplicate_dirs(parent, name):
+    """Directories of parent whose names differ from name only in case are one
+    directory for Wine, but two for programs that compare names without regard
+    to case, such as Steam when it moves a game to another library. Merge them
+    into the first one, and return its name (name if there is none)."""
+    try:
+        matches = sorted(entry for entry in os.listdir(parent)
+                         if entry.lower() == name.lower() and
+                            os.path.isdir(os.path.join(parent, entry)) and
+                            not os.path.islink(os.path.join(parent, entry)))
+    except OSError:
+        return name
+    if not matches:
+        return name
+    for other in matches[1:]:
+        try:
+            merge_dir_into(os.path.join(parent, other), os.path.join(parent, matches[0]))
+        except OSError as e:
+            log("Unable to merge %s into %s: %s" % (other, matches[0], e))
+    return matches[0]
+
 class Proton:
     def __init__(self, base_dir):
         self.base_dir = base_dir + "/"
@@ -1266,24 +1319,31 @@ class CompatData:
 
     def setup_known_dlls(self):
         # A ddraw.dll that the game ships in its own folder (GOG's DDrawCompat
-        # for example) would be loaded in front of D7VK and can't work with it.
-        self.set_known_dll("ddraw", self.use_d7vk_ddraw)
+        # for example) would be loaded in front of D7VK or cnc-ddraw and can't
+        # work with it.
+        self.set_known_dll("ddraw", self.replaced_ddraw)
 
-    def setup_ddraw(self, use_d7vk):
+    def setup_ddraw(self, replacement):
+        """replacement is the 32-bit ddraw.dll to use instead of Wine's:
+        "d7vk", "cnc-ddraw" or None."""
         self.use_d7vk_ddraw = False
+        self.replaced_ddraw = False
         wine_ddraw64 = g_proton.arch_pe_dir("wine", False) + "ddraw.dll"
         wine_ddraw32 = g_proton.arch_pe_dir("wine", True) + "ddraw.dll"
-        d7vk_ddraw = g_proton.arch_pe_dir("wine/d7vk", True) + "ddraw.dll"
         system32_ddraw = "drive_c/windows/system32/ddraw.dll"
         syswow64_ddraw = "drive_c/windows/syswow64/ddraw.dll"
+        # D7VK forwards to this copy of Wine's ddraw.dll. It also marks a prefix
+        # whose ddraw.dll was replaced.
         syswow64_wine_ddraw = "drive_c/windows/syswow64/ddraw_.dll"
 
-        if not use_d7vk:
+        if not replacement:
             if file_exists(os.path.join(self.prefix_dir, syswow64_wine_ddraw), follow_symlinks=False):
                 self.remove_prefix_file(syswow64_ddraw)
                 self.remove_prefix_file(syswow64_wine_ddraw)
                 try_copy(wine_ddraw32, syswow64_ddraw, prefix=self.prefix_dir, link_debug=True)
             return
+
+        replacement_ddraw = g_proton.arch_pe_dir("wine/" + replacement, True) + "ddraw.dll"
 
         self.remove_prefix_file(syswow64_ddraw)
         self.remove_prefix_file(syswow64_wine_ddraw)
@@ -1291,16 +1351,17 @@ class CompatData:
         if not file_exists(os.path.join(self.prefix_dir, system32_ddraw), follow_symlinks=True):
             try_copy(wine_ddraw64, system32_ddraw, prefix=self.prefix_dir, link_debug=True)
 
-        if not file_exists(d7vk_ddraw, follow_symlinks=True):
-            log("D7VK requested but ddraw.dll was not found at %s" % d7vk_ddraw)
+        if not file_exists(replacement_ddraw, follow_symlinks=True):
+            log("%s requested but ddraw.dll was not found at %s" % (replacement, replacement_ddraw))
             try_copy(wine_ddraw32, syswow64_ddraw,
                     prefix=self.prefix_dir, link_debug=True)
             return
 
         try_copy(wine_ddraw32, syswow64_wine_ddraw, prefix=self.prefix_dir, link_debug=True)
-        try_copy(d7vk_ddraw, syswow64_ddraw, prefix=self.prefix_dir, link_debug=True)
+        try_copy(replacement_ddraw, syswow64_ddraw, prefix=self.prefix_dir, link_debug=True)
         append_to_env_str(g_session.env, "WINEDLLOVERRIDES", "ddraw=n,b", ";")
-        self.use_d7vk_ddraw = True
+        self.use_d7vk_ddraw = replacement == "d7vk"
+        self.replaced_ddraw = True
 
     def migrate_user_paths(self):
         #move winxp-style paths to vista+ paths. we can't do this in
@@ -1699,9 +1760,16 @@ class CompatData:
                                  track_file=tracked_files,
                                  link_debug=True)
 
-                remove_file_and_empty_parent_dirs(os.path.join(self.prefix_dir,
-                                                               "drive_c/windows/system32/DriverStore/FileRepository/igd_faux.inf_1/igdext64.dll"))
-                intc_store = "drive_c/windows/system32/driverstore/filerepository/igd_faux.inf_1"
+                # Use the case of the DriverStore that the prefix already has (the
+                # default prefix has "DriverStore" from wine.inf). Another case would
+                # be a second directory on case-sensitive file systems, Wine's setupapi
+                # then installs its drivers to both, and Steam can't move the game
+                # to another library (#1163). Merge such directories of older
+                # prefixes.
+                system32 = self.prefix_dir + "drive_c/windows/system32"
+                driver_store = merge_case_duplicate_dirs(system32, "driverstore")
+                file_repository = merge_case_duplicate_dirs(os.path.join(system32, driver_store), "filerepository")
+                intc_store = "drive_c/windows/system32/%s/%s/igd_faux.inf_1" % (driver_store, file_repository)
                 makedirs(os.path.join(self.prefix_dir, intc_store))
                 try_copy(g_proton.arch_pe_dir("wine/igdext", False) + "igdext64.dll",
                          intc_store,
@@ -1926,6 +1994,14 @@ def default_compat_config():
     # hack to force gamedrive compat_config always for umu
     if os.environ.get('UMU_ID', ''):
         ret.add("gamedrive")
+
+    if os.environ.get("UMU_ID", "") in [
+            "umu-w2bn", #Warcraft II: Battle.net Edition
+            "umu-war1", #Warcraft: Orcs & Humans
+            "umu-drtl", #Diablo
+            "umu-drtl2", #Diablo: Hellfire
+            ]:
+        ret.add("cncddraw")
 
     return ret
 
@@ -2465,6 +2541,7 @@ class Session:
         self.check_environment("PROTON_DXVK_D3D8", "dxvkd3d8") # d8vk is now the default, kept for compatibility
         self.check_environment("PROTON_NO_D8VK", "nod8vk")
         self.check_environment("PROTON_NO_D7VK", "nod7vk")
+        self.check_environment("PROTON_USE_CNC_DDRAW", "cncddraw")
         self.check_environment("PROTON_NO_D3D11", "nod3d11")
         self.check_environment("PROTON_NO_D3D10", "nod3d10")
         self.check_environment("PROTON_NO_ESYNC", "noesync")
@@ -3246,8 +3323,13 @@ if __name__ == "__main__":
 
     # 32-bit ddraw (D3D7/6/5/3) uses D7VK unless disabled, or wined3d is requested.
     # PROTON_USE_D7VK is no longer needed; D7VK proxies DirectDraw-only calls to Wine's ddraw.
-    g_compatdata.setup_ddraw("wined3d" not in g_session.compat_config and
-            "nod7vk" not in g_session.compat_config)
+    # cnc-ddraw replaces it for the 2D DirectDraw games that need it.
+    if "cncddraw" in g_session.compat_config:
+        g_compatdata.setup_ddraw("cnc-ddraw")
+    elif "wined3d" in g_session.compat_config or "nod7vk" in g_session.compat_config:
+        g_compatdata.setup_ddraw(None)
+    else:
+        g_compatdata.setup_ddraw("d7vk")
 
     #determine mode
     rc = 0

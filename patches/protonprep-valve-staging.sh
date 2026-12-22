@@ -52,6 +52,16 @@ apply_all_in_dir() {
     apply_patch "../patches/d7vk/ddraw-swap-the-buffers-on-flip-with-an-emulated-front-buffer.patch"
     popd
 
+    pushd cnc-ddraw
+    git reset --hard HEAD
+    git clean -xdf
+    # Warcraft I and II: borderless instead of a mode change (picture shifted on Wayland), no window hooks in DOSBox.
+    apply_patch "../patches/cnc-ddraw/config-add-warcraft-1-and-2-settings-for-wine.patch"
+    # Diablo and Hellfire: their title screen and menus were white (never-drawn Storm dialogs), borderless as well.
+    apply_patch "../patches/cnc-ddraw/ddraw-keep-storm-dialogs-drawn-on-wine.patch"
+    apply_patch "../patches/cnc-ddraw/config-add-diablo-and-hellfire-settings-for-wine.patch"
+    popd
+
     pushd openvr
     git reset --hard HEAD
     git clean -xdf
@@ -1187,6 +1197,10 @@ apply_all_in_dir() {
     # Wine-Wayland: WAYLANDDRV_COMPOSITE_OWNED_WINDOWS=0 gives an owned window of another process its own surface again (#1137)
     echo "WINE: -WAYLAND- winewayland: add a switch for compositing owned windows of another process"
     apply_patch "../patches/wine-hotfixes/pending/winewayland-add-a-switch-for-compositing-owned-windows-of-another-process.patch"
+
+    # X11 on labwc/Wayfire: wlroots' X window manager can leave the X focus on a Wine window after a focus offer to a destroyed window, and keys then keep going to the previous app (Battle.net login). Use input hint True instead of WM_TAKE_FOCUS there; WINE_USE_TAKE_FOCUS=0/1 overrides
+    echo "WINE: -PENDING- winex11: don't use WM_TAKE_FOCUS under wlroots' X window manager"
+    apply_patch "../patches/wine-hotfixes/pending/winex11-dont-use-wm-take-focus-under-wlroots-focus-offers.patch"
 
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
