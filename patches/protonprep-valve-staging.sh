@@ -60,6 +60,12 @@ apply_all_in_dir() {
     # Diablo and Hellfire: their title screen and menus were white (never-drawn Storm dialogs), borderless as well.
     apply_patch "../patches/cnc-ddraw/ddraw-keep-storm-dialogs-drawn-on-wine.patch"
     apply_patch "../patches/cnc-ddraw/config-add-diablo-and-hellfire-settings-for-wine.patch"
+    # Diablo and Hellfire: submenu items missing until hovered (Storm draws its controls only on an erase).
+    apply_patch "../patches/cnc-ddraw/ddraw-ask-storm-dialogs-for-an-erase-on-wine.patch"
+    # Diablo and Hellfire: small window and flickering menus after the intro, Battle.net screens included.
+    apply_patch "../patches/cnc-ddraw/ddraw-show-storm-dialogs-through-the-game-window-on-wine.patch"
+    # All cnc-ddraw games: renderer=auto uses Direct3D 9 (DXVK, Vulkan) instead of OpenGL.
+    apply_patch "../patches/cnc-ddraw/renderer-prefer-direct3d9-on-proton.patch"
     popd
 
     pushd openvr

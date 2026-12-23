@@ -40,6 +40,8 @@
 - [Building](#building)
 - [Enabling](#enabling)
 - [Options](#options)
+- [Known Issues](#known-issues)
+	- [Hearthstone stuck at the opening box](#hearthstone-stuck-at-the-opening-box)
 - [Credits](#credits)
 	- [TKG (Etienne Juvigny)](#tkg-etienne-juvigny)
 	- [Guy1524 (Derek Lesho)](#guy1524-derek-lesho)
@@ -639,6 +641,7 @@ Without HIDRAW access, Wine retains its normal SDL fallback, which does not prov
 | <tt>nod8vk</tt>       | <tt>PROTON_NO_D8VK</tt>        | Use OpenGL-based wined3d instead of DXVK's d8vk for d3d8 games. d8vk is the default, and is also disabled by `PROTON_USE_WINED3D`. `PROTON_DXVK_D3D8` is no longer needed. |
 | <tt>nod7vk</tt>       | <tt>PROTON_NO_D7VK</tt>        | Use Wine's ddraw instead of D7VK for 32-bit D3D7/6/5/3 games. D7VK is the default (DirectDraw-only calls are passed through to Wine's ddraw), and is also disabled by `PROTON_USE_WINED3D`. `PROTON_USE_D7VK` is no longer needed. |
 | <tt>cncddraw</tt>     | <tt>PROTON_USE_CNC_DDRAW</tt>  | Use [cnc-ddraw](https://github.com/FunkyFr3sh/cnc-ddraw) instead of D7VK for 32-bit 2D DirectDraw games. On by default for Warcraft II: Battle.net Edition (`umu-w2bn`), Warcraft: Orcs & Humans (`umu-war1`), Diablo (`umu-drtl`) and Diablo: Hellfire (`umu-drtl2`), `PROTON_USE_CNC_DDRAW=0` turns it off. Its settings are in `C:\windows\syswow64\ddraw.ini` of the prefix (a section for the game overrides `[ddraw]`), or in the file named by `CNC_DDRAW_CONFIG_FILE`. |
+|                       | <tt>PROTON_DOSBOX_WINDOWED</tt> | DOSBox games (`dosbox*.exe` launched directly) are started with `-fullscreen`, using the `fullresolution` of their `dosbox.conf`. Set to `1` to keep the window. Alt+Enter still switches in the game. |
 | <tt>nod3d12</tt>      | <tt>PROTON_NO_D3D12</tt>       | Disables DX12. |
 | <tt>nod3d11</tt>      | <tt>PROTON_NO_D3D11</tt>       | Disables DX11. |
 | <tt>nod3d10</tt>      | <tt>PROTON_NO_D3D10</tt>       | Disables DX10. |
@@ -704,6 +707,21 @@ Without HIDRAW access, Wine retains its normal SDL fallback, which does not prov
 |                      | `PROTON_NO_MIDI_SYNTH`         | Disables the built-in MIDI synth, used for MIDI music when the host has no MIDI device or synth of its own. |
 |                      | `PROTON_MIDI_SOUNDFONT`        | Absolute path to an uncompressed `.sf2` sound font for the built-in MIDI synth. Defaults to the bundled GeneralUser GS. `.sf3` files aren't supported. |
 | `lowlatencylayer`    | `LOW_LATENCY_LAYER`            | Enables [low_latency_layer](https://github.com/Korthos-Software/low_latency_layer). |
+
+## Known Issues
+
+### Hearthstone stuck at the opening box
+
+On a new prefix, Hearthstone can stop at the opening box animation: the centre disk never appears or can't be clicked, and relaunching sometimes gets a little further. This is a bug in how the game runs under Proton. It happens whether the game is started from the official Battle.net client or from a third-party launcher such as openbattlenet, so the launcher isn't the cause, and it also happens with Valve's Proton (Experimental, 10 and 11). The deadlock is in the game's own startup code (described below), so there's no Proton-side fix yet, only the workaround.
+
+It happens while your account still has the yearly Standard set rotation intro pending. The intro blocks all dialogs while it waits for the startup popups to finish. If a Lucky Draw event popup comes up during that wait (more likely the longer the in-game message window stays open), it is blocked and never shows, and the intro waits forever.
+
+Workaround (needed once per account per yearly rotation):
+
+1. Relaunch until the centre disk appears and you can click it. Closing the in-game message window right away helps.
+2. On the Wild / Standard / Casual screen that follows, finish the whole walkthrough instead of quitting there.
+
+Finishing the walkthrough saves the intro as completed on your Blizzard account, so later launches and new prefixes go straight through. There is no prefix or `options.txt` setting that skips it, because the game only reads these settings from your account.
 
 ## Credits
 
