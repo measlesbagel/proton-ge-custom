@@ -402,6 +402,13 @@ apply_all_in_dir() {
     apply_patch "../patches/game-patches/ace-lsass-samss-service-stub.patch"
     apply_patch "../patches/game-patches/ace-wineboot-start-samss-service.patch"
 
+    # World of Warcraft speaks "<bookmark mark='Start'/>text<bookmark mark='End'/>" through SAPI
+    # and needs the bookmark events (with winePlatformTTS=1). Only what WoW uses is implemented.
+    echo "WINE: -GAME FIXES- add SAPI voice events and SAPI XML bookmarks for World of Warcraft text to speech"
+    apply_patch "../patches/game-patches/wow-sapi-voice-events.patch"
+    apply_patch "../patches/game-patches/wow-sapi-xml-bookmarks.patch"
+    apply_patch "../patches/game-patches/wow-protontts-bookmarks-and-silence.patch"
+
 ### END GAME PATCH SECTION ###
 
 ### (2-5) WINE HOTFIX/BACKPORT SECTION ###
@@ -430,6 +437,10 @@ apply_all_in_dir() {
     # Call of Duty: Black Ops III black screen on HPET clocksource systems (ValveSoftware/Proton#864)
     echo "WINE: -HOTFIX- Use a coarse monotonic clock for Black Ops III"
     apply_patch "../patches/wine-hotfixes/pending/ntdll-use-coarse-monotonic-clock-for-bo3.patch"
+
+    # Call of Duty: broken audio (Modern Warfare remasters) and speed-ups (also Infinite Warfare) when one CPU's TSC is out of sync
+    echo "WINE: -HOTFIX- Keep some Call of Duty games off CPUs with an unsynced TSC"
+    apply_patch "../patches/wine-hotfixes/pending/ntdll-avoid-cpus-with-an-unsynced-tsc-for-call-of-duty.patch"
 
     echo "WINE: -HOTFIX- Support SHA-256 certificate hash properties for MTA"
     apply_patch "../patches/wine-hotfixes/mta-certificate/0001-crypt32-support-sha256-certificate-properties.patch"
@@ -978,6 +989,10 @@ apply_all_in_dir() {
     echo "WINE: -X11- win32u, winex11: don't keep the surface of an exclusive fullscreen window for children with client surfaces (Return to Krondor black intro videos, #1028)"
     apply_patch "../patches/wine-hotfixes/pending/win32u-winex11-dont-keep-the-surface-of-exclusive-fullscreen-windows-for-children-with-client-surfaces.patch"
 
+    # follow-up to the two child windows patches above
+    echo "WINE: -X11- win32u: don't keep the surface of an exclusive fullscreen window covered by a child (Global VR frontends white window)"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-dont-keep-the-surface-of-exclusive-fullscreen-windows-covered-by-a-child.patch"
+
     echo "WINE: -WAYLAND- stack the client surface of pillarboxed fullscreen windows above the parent (Return to Krondor black title screen and menu on Wine-Wayland, #1028)"
     apply_patch "../patches/wine-hotfixes/pending/winewayland-stack-the-client-surface-of-pillarboxed-fullscreen-windows-above-the-parent.patch"
 
@@ -1254,6 +1269,19 @@ apply_all_in_dir() {
     # drop this when wine-staging is updated, its later versions don't do that
     echo "WINE: -SERVER- don't leak the unix name of opened files"
     apply_patch "../patches/wine-hotfixes/pending/server-dont-leak-the-unix-name-of-opened-files.patch"
+
+    # Layered windows (ULW_ALPHA / ULW_COLORKEY / LWA_COLORKEY, including SetParent child overlays such as Qt5/QCefView in Foundation: Galactic Frontier):
+    # hit-test against surface->shape_bitmap so transparent alpha=0 pixels pass clicks through to underlying game windows.
+    echo "WINE: -PENDING- win32u: hit-test layered windows against their surface alpha/color-key shape"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-hit-test-layered-window-surface-shape.patch"
+
+    # https://github.com/fitudao3788/wine-patches (softdenchi-fixes, split per DLL)
+    echo "WINE: -CUSTOM- SoftDenchi fixes (crypt32, imagehlp, msi)"
+    apply_all_in_dir "../patches/wine-hotfixes/softdenchi-fixes/"
+
+    # +microsecs time stamps in logs were wrong once the PC had been up for more than 10.67 days (64-bit overflow)
+    echo "WINE: ntdll: avoid an overflow in the +microsecs time stamps"
+    apply_patch "../patches/wine-hotfixes/pending/ntdll-avoid-an-overflow-in-the-microsecs-time-stamps.patch"
 
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
