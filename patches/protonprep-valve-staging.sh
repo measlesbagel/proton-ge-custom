@@ -46,8 +46,11 @@ apply_all_in_dir() {
     pushd d7vk
     git reset --hard HEAD
     git clean -xdf
-    # Peggle Deluxe on widescreen monitors: top left 800x600 of the screen shown enlarged (#1056).
-    apply_patch "../patches/d7vk/d3d7-use-the-flip-chain-for-the-back-buffer-with-an-off-screen-render-target.patch"
+    # Peggle Deluxe: enlarged picture on widescreen monitors, black flicker with custom cursors (#1056).
+    # https://github.com/WinterSnowfall/d7vk/pull/280, drop it when the submodule contains it.
+    apply_patch "../patches/d7vk/meta-work-around-resized-offscreen-rt-present-blits-pr280.patch"
+    # Goes with it, also after a merge unless their profile sets it: black picture when the mouse first moves in a static menu.
+    apply_patch "../patches/d7vk/util-emulate-the-front-buffer-for-popcap-games.patch"
     # Gabriel Knight 3: the software cursor leaves trails in the main menu (Flip didn't swap the buffers).
     apply_patch "../patches/d7vk/ddraw-swap-the-buffers-on-flip-with-an-emulated-front-buffer.patch"
     popd
@@ -589,6 +592,9 @@ apply_all_in_dir() {
     echo "WINE: -CUSTOM- Add nls to tools"
     apply_patch "../patches/proton/build_failure_prevention-add-nls.patch"
 
+    # WineHQ #52719: preserve seconds and hundredths in cmd batch files.
+    apply_patch "../patches/proton/wine-cmd-time.patch"
+
     echo "WINE: -CUSTOM- Add WINE_NO_WM_DECORATION option to disable window decorations so that borders behave properly"
     apply_patch "../patches/proton/0001-win32u-add-env-switch-to-disable-wm-decorations.patch"
 
@@ -914,7 +920,7 @@ apply_all_in_dir() {
     echo "WINE: -WIN32U- keep cursor positions inside their monitor when mapping them to the display mode (Lords of Magic edge scrolling)"
     apply_patch "../patches/wine-hotfixes/pending/win32u-keep-cursor-positions-inside-their-monitor.patch"
 
-    echo "WINE: -SERVER- don't send WM_MOUSEMOVE for relative moves that the cursor clip cancels out (Lords of Magic edge scrolling on Wayland)"
+    echo "WINE: -SERVER- don't send WM_MOUSEMOVE for moves that the cursor clip cancels out (Lords of Magic edge scrolling)"
     apply_patch "../patches/wine-hotfixes/pending/server-dont-send-wm-mousemove-for-relative-moves-against-the-clip.patch"
 
     echo "WINE: -WAYLAND- don't wait for the compositor on every front buffer flush (Lords of Magic slow on Wayland)"
@@ -1231,6 +1237,23 @@ apply_all_in_dir() {
     # The wineserver looped forever and froze the whole prefix when a program used a window that was being destroyed in FindWindowEx() or SetWindowPos(), or listed windows at that moment, found with #1146
     echo "WINE: -PENDING- server: don't walk the window list from a window that isn't in it"
     apply_patch "../patches/wine-hotfixes/pending/server-dont-walk-the-window-list-from-a-window-that-isnt-in-it.patch"
+
+    # DualSense: PROTON_DUALSENSE_SPEAKER=0 mutes the controller's speaker over USB and Bluetooth, haptics and plugged-in headphones keep playing (#1148)
+    echo "WINE: -PENDING- winepulse, winepipewire: add an option to mute the DualSense speaker"
+    apply_patch "../patches/wine-hotfixes/pending/winepulse-winepipewire-add-an-option-to-mute-the-dualsense-speaker.patch"
+
+    # Wine-Wayland: programs with vsync could hang when they hid or destroyed their window, on compositors without fifo-v1 like labwc (Peggle Deluxe when it switches to a window), found with #1056
+    echo "WINE: -WAYLAND- win32u, winewayland: discard a FIFO frame that lost its window"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-winewayland-discard-a-fifo-frame-that-lost-its-window.patch"
+
+    # Wine-Wayland: a key that was released while a program replaced its window stayed down and repeated (Alt+Enter in Peggle Deluxe switched twice), found with #1056
+    echo "WINE: -WAYLAND- winewayland: release keys that aren't held any more when a window gets the focus"
+    apply_patch "../patches/wine-hotfixes/pending/winewayland-release-keys-that-arent-held-any-more-when-a-window-gets-the-focus.patch"
+
+    # wine-staging's ws2_32-af_unix patchset (v11.0) resolves the path of every opened file twice and loses the first string (#1152)
+    # drop this when wine-staging is updated, its later versions don't do that
+    echo "WINE: -SERVER- don't leak the unix name of opened files"
+    apply_patch "../patches/wine-hotfixes/pending/server-dont-leak-the-unix-name-of-opened-files.patch"
 
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
