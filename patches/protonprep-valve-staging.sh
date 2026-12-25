@@ -1283,6 +1283,11 @@ apply_all_in_dir() {
     echo "WINE: ntdll: avoid an overflow in the +microsecs time stamps"
     apply_patch "../patches/wine-hotfixes/pending/ntdll-avoid-an-overflow-in-the-microsecs-time-stamps.patch"
 
+    # Corporate Clash's Discord RPC client queries file information on its pipe handle right after opening
+    # it and closes the pipe before sending the handshake when those queries fail
+    echo "WINE: -PENDING- server, ntdll: implement named pipe metadata queries"
+    apply_patch "../patches/wine-hotfixes/pending/server-ntdll-implement-named-pipe-metadata-queries.patch"
+
     # Windows Spatial Audio (ISpatialAudioClient), used by GTA V Enhanced: objects played on the wrong channels when a stream
     # has both side and back objects, back centre or bottom objects, and the final frames of an ended object were dropped
     echo "WINE: -SPATIAL AUDIO- mmdevapi: play static spatial audio objects on the right channels"
@@ -1291,6 +1296,10 @@ apply_all_in_dir() {
     # Tray icons: a property that Wine doesn't have was answered with an empty string, budgie-panel aborted on it
     echo "WINE: -PENDING- win32u: return an error for SNI properties that don't exist"
     apply_patch "../patches/wine-hotfixes/pending/win32u-return-an-error-for-sni-properties-that-do-not-exist.patch"
+
+    # Layered windows without attributes (helper windows of Tauri applications) were shown since the layered hit test patch
+    echo "WINE: -PENDING- win32u: don't treat the dummy surface as a layered surface"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-do-not-treat-the-dummy-surface-as-a-layered-surface.patch"
 
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
