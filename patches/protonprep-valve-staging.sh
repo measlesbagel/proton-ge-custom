@@ -408,6 +408,7 @@ apply_all_in_dir() {
     apply_patch "../patches/game-patches/wow-sapi-voice-events.patch"
     apply_patch "../patches/game-patches/wow-sapi-xml-bookmarks.patch"
     apply_patch "../patches/game-patches/wow-protontts-bookmarks-and-silence.patch"
+    apply_patch "../patches/game-patches/wow-protontts-reused-voice-hang.patch"
 
 ### END GAME PATCH SECTION ###
 
@@ -1309,6 +1310,10 @@ apply_all_in_dir() {
     # Crash when a wined3d device is created, since the front buffer refresh patches above
     echo "WINE: -PENDING- wined3d: don't access the swapchains of the device on the idle command stream thread"
     apply_patch "../patches/wine-hotfixes/pending/wined3d-dont-access-the-swapchains-of-the-device-on-the-idle-command-stream-thread.patch"
+
+    # GTA V Enhanced froze while loading on NVIDIA: it calls ClipCursor in a loop, every call sent requests and commits
+    echo "WINE: -PENDING- winewayland: don't repeat unchanged pointer constraint requests"
+    apply_patch "../patches/wine-hotfixes/pending/winewayland-dont-repeat-unchanged-pointer-constraint-requests.patch"
 
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
