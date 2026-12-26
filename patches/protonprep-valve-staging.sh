@@ -1301,6 +1301,15 @@ apply_all_in_dir() {
     echo "WINE: -PENDING- win32u: don't treat the dummy surface as a layered surface"
     apply_patch "../patches/wine-hotfixes/pending/win32u-do-not-treat-the-dummy-surface-as-a-layered-surface.patch"
 
+    # London Racer: Police Madness: white window for seconds before the intro video and the title screen, every display mode
+    # change waited for the wined3d backup window
+    echo "WINE: -PENDING- wined3d: use a message-only window as the backup window"
+    apply_patch "../patches/wine-hotfixes/pending/wined3d-use-a-message-only-window-as-the-backup-window.patch"
+
+    # Crash when a wined3d device is created, since the front buffer refresh patches above
+    echo "WINE: -PENDING- wined3d: don't access the swapchains of the device on the idle command stream thread"
+    apply_patch "../patches/wine-hotfixes/pending/wined3d-dont-access-the-swapchains-of-the-device-on-the-idle-command-stream-thread.patch"
+
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
     ./tools/make_requests
