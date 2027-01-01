@@ -1323,6 +1323,14 @@ apply_all_in_dir() {
     echo "WINE: -PENDING- win32u: wait for discarded frames on the presenting queue only"
     apply_patch "../patches/wine-hotfixes/pending/win32u-wait-for-discarded-frames-on-the-presenting-queue-only.patch"
 
+    # https://github.com/GloriousEggroll/proton-ge-custom/issues/1198
+    echo "WINE: -PENDING- winewayland: open new windows on the requested monitor on GNOME"
+    apply_patch "../patches/wine-hotfixes/pending/winewayland-open-new-windows-on-the-requested-monitor.patch"
+
+    # https://github.com/GloriousEggroll/proton-ge-custom/issues/1194
+    echo "WINE: -PENDING- server: keep the period of manual-reset timers"
+    apply_patch "../patches/wine-hotfixes/pending/server-keep-the-period-of-manual-reset-timers.patch"
+
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
     ./tools/make_requests
