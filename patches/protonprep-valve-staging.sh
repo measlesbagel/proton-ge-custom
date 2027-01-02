@@ -46,11 +46,6 @@ apply_all_in_dir() {
     pushd d7vk
     git reset --hard HEAD
     git clean -xdf
-    # Peggle Deluxe: enlarged picture on widescreen monitors, black flicker with custom cursors (#1056).
-    # https://github.com/WinterSnowfall/d7vk/pull/280, drop it when the submodule contains it.
-    apply_patch "../patches/d7vk/meta-work-around-resized-offscreen-rt-present-blits-pr280.patch"
-    # Goes with it, also after a merge unless their profile sets it: black picture when the mouse first moves in a static menu.
-    apply_patch "../patches/d7vk/util-emulate-the-front-buffer-for-popcap-games.patch"
     # Gabriel Knight 3: the software cursor leaves trails in the main menu (Flip didn't swap the buffers).
     apply_patch "../patches/d7vk/ddraw-swap-the-buffers-on-flip-with-an-emulated-front-buffer.patch"
     popd
@@ -1334,6 +1329,15 @@ apply_all_in_dir() {
     # https://github.com/GloriousEggroll/proton-ge-custom/issues/1204
     echo "WINE: -PENDING- winewayland: capture the whole window on GNOME"
     apply_patch "../patches/wine-hotfixes/pending/winewayland-capture-the-whole-window-on-gnome.patch"
+
+    # https://github.com/GloriousEggroll/proton-ge-custom/issues/1199
+    echo "WINE: -PENDING- win32u: let the helper window of Hunt: Showdown take the focus"
+    apply_patch "../patches/wine-hotfixes/pending/win32u-let-hunt-showdowns-helper-window-take-the-focus.patch"
+
+    # Steam Flatpak on KDE with Wine-Wayland: games showed up as Steam in the taskbar, current KWin only accepts app IDs that start with the Flatpak's ID
+    # https://github.com/GloriousEggroll/proton-ge-custom/issues/1208
+    echo "WINE: -PENDING- Prefix the Wayland app ID with the Flatpak ID on KDE"
+    apply_patch "../patches/wine-hotfixes/pending/winewayland-prefix-the-app-id-with-the-flatpak-id-on-kde.patch"
 
     echo "WINE: RUN AUTOCONF TOOLS/MAKE_REQUESTS"
     autoreconf -f
